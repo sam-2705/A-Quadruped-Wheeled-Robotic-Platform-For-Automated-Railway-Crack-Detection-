@@ -1,0 +1,34 @@
+# Run in Google Colab (Runtime > Change runtime type > T4 GPU)
+# Cell 1:  !pip install ultralytics ncnn
+# Cell 2:  !ls /content        (check dataset.zip is there)
+# Cell 3:  this script
+import shutil, zipfile
+from ultralytics import YOLO
+from google.colab import files
+
+zipfile.ZipFile("dataset.zip").extractall("/content/dataset")
+
+model = YOLO("yolov8n.pt")
+model.train(data="/content/dataset/data.yaml", epochs=60, imgsz=640, batch=16)
+
+best = YOLO(str(model.trainer.best))
+
+# Real scores on images the model did not train on (show these to the faculty)
+try:
+    m = best.val(data="/content/dataset/data.yaml", split="test")
+except Exception:
+    m = best.val(data="/content/dataset/data.yaml")
+print("Precision :", round(float(m.box.mp), 3))
+print("Recall    :", round(float(m.box.mr), 3))
+print("mAP@50    :", round(float(m.box.map50), 3))
+print("mAP@50-95 :", round(float(m.box.map), 3))
+
+# Export for the Pi and download
+folder = best.export(format="ncnn", imgsz=640)
+shutil.make_archive("crack_model", "zip", folder)
+files.download("crack_model.zip")
+
+# Training graphs + confusion matrix (for your report / slides)
+shutil.make_archive("training_results", "zip", str(model.trainer.save_dir))
+files.download("training_results.zip")
+
